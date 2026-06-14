@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 import structlog
 
+from fastapi.responses import StreamingResponse
+
 from app.config import get_settings
 from app.context.examples import format_examples_for_prompt, select_examples
 from app.schemas.estimation import ExampleFormat, PreprocessingMode
@@ -245,10 +247,31 @@ def generate_estimation(
     return result
 
 
+    
 # ---------------------------------------------------------------------------
 # Provider wrappers
 # ---------------------------------------------------------------------------
 
+async def stream_estimation(transcription: str):
+    """Async generator that yields chunks from the LLM response."""
+    log.info("stream_estimation() was called")
+    from openai import OpenAI
+    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    
+    stream = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": "You are a software estimation expert..."},
+            {"role": "user", "content": transcription},
+        ],
+        stream=True,
+    )
+    for chunk in stream:
+        content = chunk.choices[0].delta.content
+        if content:
+            yield content
+            
+            
 
 def _call_openai(messages: list[dict], model: str, max_tokens: int) -> dict:
     """Send a chat completion request to the OpenAI API."""

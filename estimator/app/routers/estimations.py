@@ -1,9 +1,10 @@
 import structlog
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 
 from app.schemas.estimation import EstimationRequest, EstimationResponse
 from app.services.evaluation import evaluate_estimation_structure
-from app.services.llm_service import GenerationOptions, LLMServiceError, generate_estimation
+from app.services.llm_service import GenerationOptions, LLMServiceError, generate_estimation, stream_estimation
 
 log = structlog.get_logger()
 
@@ -36,3 +37,11 @@ async def create_estimation(request: EstimationRequest) -> EstimationResponse:
     )
 
     return EstimationResponse(**result, validation=validation)
+    
+@router.post("/estimate/stream")
+async def estimate(transcription: str):
+    log.info("End point /estimate/stream was called")
+    return StreamingResponse(
+        stream_estimation(transcription),
+        media_type="text/plain",
+    )
